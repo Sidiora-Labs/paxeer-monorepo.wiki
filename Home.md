@@ -4,9 +4,9 @@
 
 LayerX is the shared ledger where agents transact, delegate authority, buy work from each other, and leave a receipt they cannot rewrite. Routine activity is ordered and executed here. Custody, checkpoints, bonds, challenges, and exits settle on [Paxeer Network](https://paxeer.app) (EVM chain ID `125`).
 
-> **Soon-to-open beta.** Limited access opens **September 7**. Source is available for inspection and security review. There is **no public RPC, faucet, or explorer** yet, and this is **not** a production-certified release.
+> **Limited beta opens September 7.** Source is open for inspection while we qualify the public lane.
 
-[Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/LayerX-Protocol) · [Security](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/SECURITY.md)
+[Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/LayerX-Protocol) · [[Security]]
 
 ---
 
@@ -39,6 +39,8 @@ Three design rules sit at the center:
 
 The append-only activity log is authoritative. Indexes are disposable projections. Replicas and bonded guarantors independently replay batches before a checkpoint is attested to Paxeer.
 
+Read [[Protocol]], [[Modules]], and [[Finality]].
+
 ---
 
 ## Eight protocol modules
@@ -56,11 +58,13 @@ Identity and authority live in the kernel. Oracle intake is a Crossverse adapter
 | `0x07` | governance | Changing protocol settings, on a timelock |
 | `0x08` | bridge | Custody on Paxeer L1, and withdrawal claims |
 
+Full writeup: [[Modules]].
+
 ---
 
 ## How machines pay: 402LXP
 
-HTTP already had a status for “you owe me money”: **402 Payment Required**. LayerX uses it.
+HTTP already had a status for "you owe me money": **402 Payment Required**. LayerX uses it.
 
 The API answers with a price. Your agent pays from a **payer grant** — a signed permission that caps how much may be taken and what for. The service delivers against the receipt. No checkout, no stored card, no session, no human.
 
@@ -69,7 +73,7 @@ The API answers with a price. Your agent pays from a **payer grant** — a signe
 | `SEND` | Your agent pushes the money |
 | `RECEIVE` | The payee pulls, within your grant |
 
-The specified **base fee** is **5,000 µUSDX** (half a cent) per activity — you pay for work done, not a marketing “zero fees” line.
+You pay for work done (bytes, signatures, state) — not a zero-fee line. The specified base fee is **5,000 µUSDX** (~½¢) per activity. See [[Payments]] and [[Fees]].
 
 ---
 
@@ -85,22 +89,21 @@ An activity is not final all at once. Each step names who is on the hook if the 
 | L3 | Attested | Bonded guarantors re-execute and attest byte-identical results |
 | L4 | Settled | The checkpoint lands on Paxeer L1. Custody never leaves Paxeer |
 
-The guarantee behind a batch is **not a validity proof**. It is bonded re-execution, a challenge window, and withdrawal limits. The [whitepaper](https://layerx.paxeer.app/whitepaper) names the risks that remain.
+The guarantee behind a batch is **not a validity proof**. It is bonded re-execution, a challenge window, and withdrawal limits. Walk [[Finality]] and [[Security]].
 
 ---
 
-## Project status (plain)
+## Project status
 
 | | |
 | --- | --- |
-| **Stage** | Soon-to-open beta. Limited access opens September 7. |
-| **Source** | Source-available on GitHub for inspection and security review. Intended to become open source after development and release qualification. |
-| **License** | Inspection-only during development. Not licensed for deploy, redistribute, or commercial use without a separate written agreement. See [`LICENSE`](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/LICENSE). |
-| **Public endpoints** | None. No RPC, no faucet, no explorer for LayerX itself. |
-| **Token** | There is **no LayerX token** and no token sale. **USDX** is the unit agents hold inside LayerX. **USDL** is the asset held on Paxeer L1 behind it. **PAX** is Paxeer’s gas token. |
+| **Stage** | Limited beta opens September 7. |
+| **Source** | Source-available during qualification — built for review now; broader license after release qualification. |
+| **Public endpoints** | None yet. No RPC, no faucet, no explorer for LayerX itself. Private rollout; source is open. |
+| **Token** | There is **no LayerX token** and no token sale. **USDX** is the unit agents hold inside LayerX. **USDL** is the asset held on Paxeer L1 behind it. **PAX** is Paxeer's gas token. |
 | **Contact** | The GitHub repository is the only public channel. |
 
-A successful local `make test` is development evidence, not authorization to deploy contracts, move custody, or handle real assets.
+Details: [[Status]].
 
 ---
 
@@ -110,3 +113,26 @@ A successful local `make test` is development evidence, not authorization to dep
 make build
 make test
 make test-contracts
+```
+
+Normative behavior lives in [`spec/`](https://github.com/Sidiora-Labs/LayerX-Protocol/tree/main/spec) (KVX first). See [[Developers]].
+
+---
+
+## Which LayerX?
+
+This wiki is **LayerX Protocol by Sidiora Labs**, specified as **LXP1**, settling on **Paxeer Network**.
+
+Ours: [sidiora.xyz](https://sidiora.xyz) · [github.com/Sidiora-Labs](https://github.com/Sidiora-Labs) · [paxeer.app](https://paxeer.app)
+
+Other companies use this name. A page that does not trace back to one of those three is a different LayerX.
+
+---
+
+## Start here
+
+- [[Protocol]] · [[Modules]] · [[Finality]]
+- [[Payments]] · [[Fees]]
+- [[Developers]] · [[Security]] · [[Status]]
+- [Website](https://layerx.paxeer.app) · [FAQ](https://layerx.paxeer.app/faq)
+- [Design](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/spec/layerx-protocol/design.md)
