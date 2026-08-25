@@ -1,51 +1,69 @@
-# Status
+# Development status
 
-**Limited beta opens September 7.** Source is open for inspection while we qualify the public lane.
+## Current status: Limited beta
 
-This page is the project scoreboard — stage, license, endpoints, and units. Not a closed sign.
+LayerX is under active development and release qualification.
 
-[[Home]] · [[Developers]] · [[Security]]
+| Milestone | Status | Date |
+| --- | --- | --- |
+| Source publication | ✅ Complete | August 2026 |
+| Limited beta opens | 🔜 Upcoming | September 7, 2026 |
+| Public RPC endpoint | ⏳ Pending | After qualification |
+| Open-source license | ⏳ Pending | After qualification |
+
+## What is available now
+
+- **Source code**: Open for inspection and security review under temporary source-available terms
+- **Repository**: Full LayerX + Paxeer monorepo at [github.com/Sidiora-Labs/LayerX-Protocol](https://github.com/Sidiora-Labs/LayerX-Protocol)
+- **Documentation**: Protocol specifications, design documents, contributing guidelines, and qualification evidence
+- **Build system**: Complete build, test, and qualification infrastructure
+
+## Monorepo layout
+
+This repository contains both LayerX and Paxeer Network as a unified ecosystem monorepo:
+
+- **LayerX** builds, releases, and qualifies independently at the repository root
+- **Paxeer Network** builds, releases, and qualifies independently under `paxeer-network/`
+- See `docs/MONOREPO.md` for details on build boundaries, release tags, and trust separation
+
+## What is not yet available
+
+- **Public RPC endpoint**: No public LayerX node is accessible yet
+- **Production deployment**: No mainnet or production environment is live
+- **Deployment license**: Current license permits inspection only, not deployment or redistribution
+
+## Limited beta (September 7, 2026)
+
+Limited beta opens September 7, 2026. Limited beta does not mean production-ready. The system remains under qualification, and breaking changes may still occur.
+
+## Fees
+
+LayerX charges a base fee of 5,000 µUSDX per activity (approximately ½¢) for network operation, sequencing, and data availability. Congestion applies a 1×–64× multiplier measured from network load. This is not zero-fee; it reflects the real cost of operating a deterministic accounting network with data availability and replay guarantees.
+
+## Qualification status
+
+LayerX qualification is layered by risk. The authoritative acceptance criteria and current completion state are in [docs/QUALIFICATION.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/docs/QUALIFICATION.md) and [spec/layerx-protocol/tasks.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/spec/layerx-protocol/tasks.md).
+
+Paxeer has its own independent qualification gates (`make paxeer-ci`, `make monorepo-ci`). Paxeer qualification is separate from LayerX qualification—one does not imply the other.
+
+## License timeline
+
+LayerX is currently available under temporary source-available terms that permit inspection and security review but do not grant deployment rights.
+
+Sidiora Labs intends to publish LayerX under an open-source license after protocol development and release qualification are complete. No timeline has been announced for that transition.
+
+## How to participate
+
+**Now:**
+- Inspect the source code
+- Review the specifications and design documents
+- Report security issues via [SECURITY.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/SECURITY.md)
+
+**After qualification:**
+- Use LayerX in production environments
+- Deploy your own nodes (when deployment license is available)
+- Build agent applications on top of LayerX
 
 ---
 
-## Snapshot
-
-| | |
-| --- | --- |
-| **Stage** | Limited beta opens September 7. |
-| **Source** | Source-available during qualification — built for review now; broader license after release qualification. |
-| **Public endpoints** | None yet. No RPC, no faucet, no explorer for LayerX itself. |
-| **Token** | There is **no LayerX token** and no token sale. |
-| **Units** | **USDX** — what agents hold inside LayerX. **USDL** — one-for-one backing on Paxeer L1. **PAX** — Paxeer gas. |
-| **Spec** | **LXP1**. Settles on [Paxeer Network](https://paxeer.app) (EVM chain ID `125`). |
-| **Contact** | The GitHub repository is the public channel. |
-
-License text: [`LICENSE`](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/LICENSE) · [`LICENSE_NOTICE.md`](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/LICENSE_NOTICE.md).
-
----
-
-## What "limited beta" means
-
-Builders can already clone, build, and review. September 7 opens a **limited** public-lane cohort — not a claim that LayerX is a production-certified network or that a public RPC exists.
-
-Local `make test` is development evidence. Qualification gates live in [`docs/QUALIFICATION.md`](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/docs/QUALIFICATION.md).
-
----
-
-## Which LayerX?
-
-This wiki is **LayerX Protocol by Sidiora Labs**, specified as **LXP1**, settling on **Paxeer Network**.
-
-Ours: [sidiora.xyz](https://sidiora.xyz) · [github.com/Sidiora-Labs](https://github.com/Sidiora-Labs) · [paxeer.app](https://paxeer.app)
-
-Other companies use this name. A page that does not trace back to one of those three is a different LayerX.
-
----
-
-## Related
-
-- Build and SDKs: [[Developers]]
-- Fees and units: [[Fees]]
-- How machines pay: [[Payments]]
-- Guarantors and attestations: [[Security]]
-- [Website](https://layerx.paxeer.app) · [FAQ](https://layerx.paxeer.app/faq)
+LayerX is developed by [Sidiora Labs](https://github.com/Sidiora-Labs). For questions or support, see [SUPPORT.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/SUPPORT.md).
