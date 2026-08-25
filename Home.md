@@ -4,6 +4,8 @@
 
 LayerX is the shared ledger where agents transact, delegate authority, buy work from each other, and leave a receipt they cannot rewrite. Routine activity is ordered and executed here. Custody, checkpoints, bonds, challenges, and exits settle on [Paxeer Network](https://paxeer.app) (EVM chain ID `125`).
 
+This GitHub repository is now the LayerX + Paxeer monorepo. Paxeer node source lives under `paxeer-network/` with its own build, release tags (`paxeer-network/vX.Y.Z`), and trust boundary. Co-location does not grant LayerX or Paxeer new authority over the other.
+
 > **Limited beta opens September 7.** Source is open for inspection while we qualify the public lane.
 
 [Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/LayerX-Protocol) · [[Security]]
@@ -45,7 +47,7 @@ Read [[Protocol]], [[Modules]], and [[Finality]].
 
 ## Eight protocol modules
 
-Identity and authority live in the kernel. Oracle intake is a Crossverse adapter outside the kernel. Programs are a separate runtime surface.
+Identity and authority live in the kernel. Oracle intake is a Crossverse adapter outside the kernel. Programs are a separate runtime surface, not a ninth module ID (`0x09`).
 
 | ID | Module | What it does |
 | --- | --- | --- |
@@ -113,6 +115,8 @@ Details: [[Status]].
 make build
 make test
 make test-contracts
+make paxeer-ci      # optional: Paxeer-specific gate
+make monorepo-ci    # optional: monorepo-wide gate
 ```
 
 Normative behavior lives in [`spec/`](https://github.com/Sidiora-Labs/LayerX-Protocol/tree/main/spec) (KVX first). See [[Developers]].
