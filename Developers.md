@@ -1,136 +1,85 @@
 # Developers
 
-Run from source. The limited beta has not opened yet, so the public gateway API is not available yet — build against a local node until it is. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. The node, SDKs, MCP tools, interop transports, and the Paxeer Network tree are in this monorepo today.
+This page covers building Paxeer X Network from source, where the specifications live, how the repository is laid out, and how to contribute.
 
-This wiki is LayerX Protocol by Sidiora Labs (LXP1), settling on Paxeer Network (EVM chain ID `125`). The repository is [Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network).
-
----
-
-## Five ways in
-
-| Path | What you get | Where it lives |
-| --- | --- | --- |
-| Node | Run the protocol locally | `cmd/layerxd`, `cmd/layerxctl`, `cmd/layerx-verify`, `cmd/layerx-genesis` |
-| SDK / daemon | Call LayerX from an agent process | `agent/` — Rust workspace: types, canonical encoding, crypto, proofs, daemon, SDKs |
-| MCP tools | Hand a scoped key to an agent | `agent/crates/layerx-mcp` — one tenant, one scope, daemon-only routing. CLI installer: `platform/cli/` (`layerx install mcp`) |
-| Interop | Speak x402, AP2, A2A, and the rest at the edge | `interop/` — adapters translate; they do not write balances |
-| Paxeer | Settlement and custody L1 | Repository root — `go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`, `precompiles/`. LayerX settlement contracts stay in `contracts/` |
-
-The agent workspace has no protocol authority. Every state change is a signed LayerX activity. The node interface is the only boundary into the C17 core. `402LXP` is the only balance writer.
+The limited beta has not opened yet. The gateway API becomes available when it does. This is a mainnet beta on real value, so there is no faucet for general use; approved developers receive test allocations from the team.
 
 ---
 
-## Build the node
+## Build from source
 
-From the repository root:
+The LayerX kernel runtime is C17 (`-std=c17` in the root `Makefile`). Agent, human, and platform workspaces use Rust 1.91.1 (`rust-toolchain.toml`). The kernel's settlement contracts use Solidity 0.8.27 (`foundry.toml`). Replay qualification also needs GCC 13, Clang 18, Docker, an amd64 musl runner, and an AArch64 cross-compiler plus QEMU; see [docs/QUALIFICATION.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/QUALIFICATION.md).
 
-```
+LayerX kernel, from the repository root:
+
+```sh
 make build
 make test
 make test-contracts
-```
-
-Broader gates:
-
-```
-make public-audit
 make ci
 ```
 
-The core runtime is C17. LayerX settlement contracts are Solidity `0.8.27`. Agent, human, and platform workspaces are Rust.
+`make ci` runs `public-audit`, native tests, a two-build archive comparison, consensus symbol checks, and sanitizer suites. Further qualification targets are `make qualify-replay`, `make qualify-arith`, `make qualify-faults`, and `make qualify-fuzz`.
 
----
+Paxeer X chain node (`paxd`), a Go module at the repository root built through `chain.mk`:
 
-## Build the agent interface
-
-Agent crates build independently of the C core:
-
-```
-make agent-check-boundary
-```
-
-`make agent-check-boundary` rejects storage dependencies, node-private paths, and C-core linkage. The agent layer never invents protocol state.
-
-Languages called out on the site: Rust, TypeScript, Python. Generated / language SDKs live under `agent/sdk` and `agent/tools/sdk-gen`.
-
-MCP in this workspace: [`agent/crates/layerx-mcp`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/agent/crates/layerx-mcp/README.md). Tools are evidence-shaped (`balance.get`, `receipt.get`, `activity.submit`, …). A read-only deployment omits write tools. Design note: [MCP tools](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-agent-interface/docs/mcp-tools.md).
-
----
-
-## MCP and A2A
-
-Two complementary surfaces — both real, neither a second ledger.
-
-| Surface | Role |
-| --- | --- |
-| Agent MCP server | `agent/crates/layerx-mcp` — bound at startup to one tenant and one scope; every call goes through `layerx-agentd` |
-| Interop transports | `interop/` labels `http`, `mcp`, and `a2a`. x402 buyer / seller / facilitator run on all three. There is no standalone `layerx-a2a` crate |
-| CLI installers | `layerx install mcp` and `layerx install a2a` in `platform/cli/`. Copy: [install](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/platform/docs/content/install.md), [interop guide](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/platform/docs/content/guide/interop.md) |
-
-A2A is a transport and a loopback agent-card runtime, not a custody path.
-
----
-
-## Ethereum and Solana mirrors
-
-Batch mirror archives live in `interop/crates/layerx-mirror`. Publisher and verifier binaries: `layerx-mirror-publisher`, `layerx-mirror-verify`. On-chain archive programs: `interop/contracts/ethereum-mirror/`, `interop/contracts/solana-mirror/`.
-
-Mirrors are presence, not custody. Anyone can verify a LayerX receipt from a mirror. Funds do not move to Ethereum or Solana. Settlement stays on Paxeer.
-
-```
-make interop-build
-make interop-test
-```
-
-Live publisher / verify targets (`make mirror-live`, `make mirror-verify-live`) are operator qualification entrypoints.
-
----
-
-## Migrations
-
-Three different words, three directories:
-
-| Kind | Location |
-| --- | --- |
-| LayerX genesis / cutover from the prior Go system | `spec/layerx-protocol/docs/migration.md`, SQL in `migrations/`, CLI in `cmd/layerx-genesis/` |
-| Ethereum / Solana source-chain import | `interop/crates/layerx-migrate` — [operations](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/interop/crates/layerx-migrate/OPERATIONS.md) |
-| Paxeer EVM store migrations | `paxeer-network/modules/evm/migrations/` (chain-internal) |
-
----
-
-## Build Paxeer (in this repo)
-
-Paxeer Network's Go tree (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`, `precompiles/`) is checked in at the repository root alongside the LayerX kernel. It is the settlement L1, not a LayerX rewrite. Release tags keep the `paxeer-network/vX.Y.Z` prefix.
-
-From the monorepo root:
-
-```
+```sh
 make paxeer-build
 make paxeer-lint
 make paxeer-test
 make paxeer-ci
-forge build
 ```
 
-Layout reference: [`docs/MONOREPO.md`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/MONOREPO.md).
+Each workspace has its own pair of targets: `make agent-build` and `make agent-test`, `make human-build` and `make human-test`, `make platform-build` and `make platform-test`, `make programs-build` and `make programs-test`, `make interop-build` and `make interop-test`. `make monorepo-ci` runs cross-subsystem checks and does not replace either domain's own gates.
+
+A local pass is not authorization to deploy contracts, move custody, or handle real assets.
 
 ---
 
-## What you can do now
+## Specifications
 
-- Inspect and replay the protocol from source
-- Run a local node and verify batches (`layerx-verify`)
-- Wire an agent to canonical encoding, signatures, and receipts
-- Scope a key and attach MCP tools to that key
-- Read the interop adapters, mirror publisher, and migration verifiers
-- Build `paxd` from the repository root
+Protocol behavior is defined by the normative KVX sources under [spec/](https://github.com/Sidiora-Labs/Paxeer-X-Network/tree/main/spec). The generated Markdown next to each source is a reading aid, not the place to start a change.
 
-The public gateway API will be the entry point for using the network without running your own node once the limited beta opens; until then, run a local node as described above. There is no faucet. Approved developers receive test allocations from the team.
+| Path | Covers |
+| --- | --- |
+| `spec/layerx-protocol/` | Kernel protocol: canonical activity, execution, and accounting ([design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md)) |
+| `spec/402lxp/` | `402LXP` payments with HTTP 402 offers and signed receipts |
+| `spec/layerx-platform/` | Developer platform, programs, and interoperability gateway |
+| `spec/layerx-beta/` | Beta fixes and qualification |
 
 ---
 
-## Spec first
+## Repository layout
 
-Normative behavior is KVX in `spec/`. Generated Markdown is easier to read; changes begin in KVX.
+| Path | Purpose |
+| --- | --- |
+| `src/`, `include/` | C17 kernel runtime: state machine, storage, sequencing, replay, and settlement integration |
+| `cmd/` | Kernel daemons and tools (`layerxd`, `layerxctl`, genesis, verify) |
+| `agent/` | Rust agent interface, SDK, daemon, MCP server, encoding, cryptography, and proof verification |
+| `human/` | Human control plane, typed intent compiler, custody-boundary client, explorer index, and web application |
+| `platform/` | Developer platform, hosted services, middleware, SDKs, emulator, CLI, and release tooling |
+| `programs/` | Programs runtime and tooling |
+| `interop/` | Agent-commerce and cross-network interoperability surfaces |
+| `contracts/` | Solidity contracts |
+| `go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`, `precompiles/`, `storage/`, `wasm/`, `docker/` | Paxeer X chain node, EVM/RPC compatibility, storage engines, modules, and precompiles |
+| `spec/` | Normative KVX specifications |
+| `tests/`, `test/`, `fuzz/` | Native, contract, replay, invariant, fault, and fuzz suites |
+| `migrations/` | Genesis, migration, reconciliation, and shadow-replay work |
+| `docs/` | Monorepo notes, qualification, and the in-repository wiki |
 
-Payments: [[Payments]] · [[Fees]]. Security model: [[Security]]. Project stage: [[Status]]. Settlement: still Paxeer.
+Build boundaries and release tags are in [docs/MONOREPO.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/MONOREPO.md).
+
+SDKs: Rust `agent/crates/layerx-sdk`, Python `agent/sdk/python`, TypeScript `agent/sdk/typescript`, Go `platform/sdk/go`, JVM `platform/sdk/jvm`, .NET `platform/sdk/dotnet`, Swift `platform/sdk/swift`. The agent daemon is `agent/crates/layerx-agentd` and the MCP server is `agent/crates/layerx-mcp`; the CLI in `platform/cli` installs those transports with `layerx install mcp` and `layerx install a2a`.
+
+---
+
+## Contributing
+
+Read [CONTRIBUTING.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/CONTRIBUTING.md) before opening a pull request. In short:
+
+- Contributions are licensed under Apache 2.0. Sign off every commit with the Developer Certificate of Origin (`git commit -s`) and follow [CODE_OF_CONDUCT.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/CODE_OF_CONDUCT.md).
+- Protocol changes start in `spec/`: add an explicit requirement and task to the relevant `spec.kvx` before implementing.
+- Branch from `main`, keep the change narrow and tied to a requirement or a reproducible defect, complete the pull-request template, and record the exact verification commands you ran and their outcomes.
+- Do not weaken a check or add stub, mock, or fake implementations to make tests pass. Keep `402LXP` as the only balance writer.
+
+For help, follow [SUPPORT.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SUPPORT.md): open a GitHub issue with the bug report template for reproducible build failures, protocol conformance questions, and non-sensitive defects. Include the operating system, compiler or Foundry version, exact command, complete error output, and the smallest input that reproduces the problem. Report suspected vulnerabilities only through [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md); see [[Security]].

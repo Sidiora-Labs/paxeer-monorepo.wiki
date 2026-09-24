@@ -1,61 +1,36 @@
-# Development status
+# Status
 
-## Current status: limited beta not yet open
+This page states the current status of Paxeer X Network, what the repository contains today, and where releases and specifications live.
 
-LayerX is under active development and ongoing release qualification. The limited beta has not opened yet; the public gateway API becomes available when it does.
+## Current status
 
-| Milestone | Status |
+The limited beta has not opened yet. The gateway API becomes available when it does. This is a mainnet beta on real value, so there is no faucet for general use; approved developers receive test allocations from the team.
+
+## What the repository contains
+
+The [source repository](https://github.com/Sidiora-Labs/Paxeer-X-Network) holds both execution domains and their developer surfaces:
+
+| Path | Contents |
 | --- | --- |
-| Source publication | Complete |
-| Limited beta | Pending |
-| Public gateway API | Pending |
-| Developer test allocations | Available to approved developers |
-| Open-source license | Complete — Apache License, Version 2.0 |
-| Broader qualification (aggregate, sanitizer, cluster, and historical gates) | Ongoing |
+| `src/`, `include/`, `cmd/` | LayerX kernel runtime (C17) and its daemons and tools: `layerxd`, `layerxctl`, genesis, verify |
+| `go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `rpc/`, `storage/` | Paxeer X chain node (`paxd`, Go) |
+| `precompiles/` | EVM precompiles that join the two domains |
+| `agent/` | Agent interface: SDK, `layerx-agentd`, `layerx-mcp` |
+| `human/` | Human control plane and web application |
+| `platform/` | Developer platform, hosted services, SDKs, CLI, and release tooling |
+| `programs/`, `interop/`, `contracts/` | Programs runtime, interoperability surfaces, and Solidity contracts |
+| `tests/`, `test/`, `fuzz/` | Native, contract, replay, invariant, fault, and fuzz suites |
 
-## What is available now
+The full layout is on [[Developers]]. The code is licensed under the Apache License, Version 2.0 ([LICENSE](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/LICENSE), [NOTICE](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/NOTICE)).
 
-- **Source code**: Licensed under the Apache License, Version 2.0
-- **Repository**: Full LayerX + Paxeer monorepo at [github.com/Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network)
-- **Local node**: Build and run LayerX from source and submit activities that checkpoint to Paxeer (EVM chain ID `125`); the public gateway API is not available until the limited beta opens
-- **Documentation**: Protocol specifications, design documents, contributing guidelines, and qualification evidence
-- **Build system**: Complete build, test, and qualification infrastructure
+## Releases
 
-## Monorepo layout
+Release tags follow the patterns in [docs/MONOREPO.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/MONOREPO.md): `vX.Y.Z` for the kernel and its workspaces, built with the root `Makefile`, and `paxeer-network/vX.Y.Z` for the chain node. No release has been tagged under either pattern yet. [CHANGELOG.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/CHANGELOG.md) records changes under `Unreleased`.
 
-This repository contains both LayerX and Paxeer Network as a unified ecosystem monorepo:
+## Specifications and qualification
 
-- **LayerX** builds, releases, and qualifies independently at the repository root (kernel, agent, human, platform, and programs workspaces)
-- **Paxeer Network** builds, releases, and qualifies independently, checked in alongside LayerX at the repository root (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`); release tags keep the `paxeer-network/vX.Y.Z` prefix
-- See [`docs/MONOREPO.md`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/MONOREPO.md) for build boundaries, release tags, and trust separation
+Normative behavior is specified in KVX under [spec/](https://github.com/Sidiora-Labs/Paxeer-X-Network/tree/main/spec); the generated Markdown next to each source is a reading aid. Qualification gates and evidence levels are in [docs/QUALIFICATION.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/QUALIFICATION.md). A local pass is not authorization to deploy contracts, move custody, or handle real assets.
 
-## What is still qualifying
+## Contact
 
-- **Production-scale deployment**: broader release qualification (aggregate suites, sanitizers, cluster and historical gate matrices) continues; qualification status is not a claim of production readiness
-- Breaking changes to unqualified surfaces may still occur
-
-## Fees
-
-LayerX charges a base fee of 5,000 µUSDX per activity (approximately ½¢) for network operation, sequencing, and data availability. Congestion applies a 1×–64× multiplier measured from network load. This is not zero-fee; it reflects the real cost of operating a deterministic accounting network with data availability and replay guarantees. See [[Fees]].
-
-## Qualification status
-
-LayerX qualification is layered by risk. The authoritative acceptance criteria and current completion state are in [docs/QUALIFICATION.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/QUALIFICATION.md) and [spec/layerx-protocol/tasks.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/tasks.md).
-
-Paxeer has its own independent qualification gates (`make paxeer-ci`, `make monorepo-ci`). Paxeer qualification is separate from LayerX qualification — one does not imply the other.
-
-## License
-
-LayerX and Paxeer Network are licensed under the Apache License, Version 2.0. See [LICENSE](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/LICENSE) and [NOTICE](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/NOTICE).
-
-## How to participate
-
-- Build against a local node until the public gateway API opens: [[Developers]]
-- Inspect the source code and review the specifications and design documents
-- Run your own node from source
-- Build agent applications on top of LayerX
-- Report security issues via [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md)
-
----
-
-LayerX is developed by [Sidiora Labs](https://github.com/Sidiora-Labs). For questions or support, see [SUPPORT.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SUPPORT.md).
+For reproducible build failures and non-sensitive defects, open a GitHub issue as described in [SUPPORT.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SUPPORT.md). Report suspected vulnerabilities only through the private process in [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md); see [[Security]].

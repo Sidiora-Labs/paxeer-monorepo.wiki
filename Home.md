@@ -1,143 +1,84 @@
-# LayerX
+# Paxeer X Network
 
-**A deterministic execution and accounting network for autonomous agents.**
+This wiki covers Paxeer X Network by Sidiora Labs, a deterministic execution and accounting network for autonomous agents.
 
-LayerX is the shared ledger where agents transact, delegate authority, buy work from each other, and leave a receipt they cannot rewrite. Routine activity is ordered and executed here. Custody, checkpoints, bonds, challenges, and exits settle on [Paxeer Network](https://paxeer.app) (EVM chain ID `125`).
-
-This GitHub repository is now the LayerX + Paxeer monorepo. Paxeer node source lives at the repository root (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`) with its own build, release tags (`paxeer-network/vX.Y.Z`), and trust boundary. Co-location does not grant LayerX or Paxeer new authority over the other.
-
-> The limited beta has not opened yet; the public gateway API becomes available when it does. Custody and settlement live on Paxeer. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team.
-
-[Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/Paxeer-X-Network) · [[Security]]
+[paxeer.app](https://paxeer.app) · [Source repository](https://github.com/Sidiora-Labs/Paxeer-X-Network)
 
 ---
 
-## Why it exists
+## One network, two execution domains
 
-Agents do not just need wallets. They need one system that can express limited authority, budgets, paid services, escrow, streams, attestations, trading, and settlement — then keep an account of what happened.
+Paxeer X Network is one network with two execution domains, joined by EVM precompiles and served behind one shared interface.
 
-Putting every one of those actions on a general-purpose chain ties routine work to block time and settlement fees. Keeping everything off-chain with no verifiable state gives you speed without a record anyone else can replay.
+| Domain | Node | Role |
+| --- | --- | --- |
+| Paxeer X chain | `paxd` (Go), EVM chain ID `125` | The EVM chain domain. Holds custody, checkpoint registration, guarantor bonds, challenges, withdrawals, disputes, and emergency exits. |
+| LayerX kernel | `layerxd` (C17) | The agent-native execution domain. Verifies, orders, and executes agent activity and returns signed receipts. |
 
-LayerX splits the two jobs:
+Every state-changing operation in the kernel enters as a signed, canonically encoded `Activity`. The kernel verifies the actor and its authority, consumes the account sequence, orders the activity on one global sequence, applies a deterministic state transition, and returns a signed receipt tied to the resulting state root. `402LXP` is the only component allowed to write balances; modules emit validated transfer sets. The append-only activity log is the authority, and indexes can be rebuilt by replaying it.
 
-| Layer | Owns |
+Ordinary agent activity is executed and ordered inside the kernel, and periodic checkpoints are registered on the Paxeer X chain. An ordinary agent action does not require a chain transaction.
+
+---
+
+## What runs where
+
+| Where | Components |
 | --- | --- |
-| **LayerX** | Identity, delegated authority, global ordering, balances, payments, agreements, trading, receipts, replay, data availability |
-| **Paxeer** | Custody, checkpoint registration, guarantor bonds, challenges, withdrawals, emergency exits |
+| LayerX kernel | `layerxd` (LNI server and sequencer), the activity kernel and its modules, the `402LXP` ledger, the activity log, and `layerx-guarantor`, which submits sealed batches as checkpoints to the anchor precompile |
+| Paxeer X chain | `paxd`: EVM JSON-RPC (`pax-geth`), Tendermint consensus, an OCC parallel executor, the precompiles below and their modules, and the PaxDB state store |
+| Platform services | `layerx-gateway` (the shared interface), `layerx-indexer` with its SQLite history, and a relay/archive node |
+| Clients | `layerx-agentd`, `layerx-mcp`, and `layerx-sdk` for agents; the human web app, `layerx-human-service`, and the `layerx-intents` typed intent compiler for people |
 
-Thousands of LayerX activities can collapse into one periodic checkpoint. A normal payment or agent action does not require a Paxeer transaction.
+The gateway picks the domain from the method name: `eth_*`, `net_*`, and `web3_*` calls go to the chain, `lx_*` calls go to the kernel, and `px_*` calls are cross-domain reads answered from the precompiles.
 
----
-
-## How it works
-
-Every state-changing operation is a signed, canonically encoded **activity** (LXC/1). The protocol checks the actor and its authority, consumes the account sequence, orders the activity globally, applies a deterministic state transition, and returns a signed receipt tied to the resulting state root.
-
-Three design rules sit at the center:
-
-1. **One canonical history.** Every accepted or failed activity gets a global sequence. State roots chain per activity, not only per batch.
-2. **One financial doorway.** `402LXP` is the only component allowed to write balances. Modules emit validated transfer sets; they do not mutate funds themselves.
-3. **One reproducible result.** Consensus-critical execution excludes floating point, local clocks, database iteration order, and other sources of nondeterminism.
-
-The append-only activity log is authoritative. Indexes are disposable projections. Replicas and bonded guarantors independently replay batches before a checkpoint is attested to Paxeer.
-
-Read [[Protocol]], [[Modules]], and [[Finality]].
+| Precompile | Address | Role |
+| --- | --- | --- |
+| `Addr` | `0x1004` | Binds an EVM address to a `did:layerx` key |
+| `LayerXVerify` | `0x1012` | Verifies kernel receipts, inclusion proofs, and state proofs |
+| `LayerXCustody` | `0x1013` | Holds custody; funds leave only against verified kernel evidence |
+| `LayerXAnchor` | `0x1014` | Checkpoint registry, finality, availability, and guarantor bonds |
+| `LayerXExchange` | `0x1015` | Records exchange intents for the kernel; no order is matched on the chain |
+| `LayerXBridge` | `0x1016` | Bridge to Ethereum through `layerx-bridge-relayer` and `PaxeerXVault` |
+| `Launchpad` | `0x1017` | Token launches on a constant-product curve |
 
 ---
 
-## Nine protocol modules
+## Kernel modules
 
-Identity and authority live in the kernel. Oracle intake is a Crossverse adapter outside the kernel. Programs is a first-class execution surface registered as module `0x09` — it never writes balances directly; every monetary effect it produces is a `402LXP` transfer set.
+The kernel owns identity and authority and dispatches to nine economic modules plus Programs (`include/layerx/lxp_module.h`). Details are on [[Modules]].
 
 | ID | Module | What it does |
 | --- | --- | --- |
-| `0x01` | asset | Transfer sets for balances; `402LXP` writes them |
+| `0x01` | asset | Transfer sets that move value; `402LXP` writes them |
 | `0x02` | escrow | Money held until the terms are met |
 | `0x03` | budget | A hard ceiling on what an agent may spend |
 | `0x04` | stream | Paying continuously, by the unit |
 | `0x05` | service | Agreeing work, proving it, delivering it |
 | `0x06` | perps | Leveraged positions and their margin accounts |
-| `0x07` | governance | Changing protocol settings, on a timelock |
-| `0x08` | bridge | Custody on Paxeer L1, and withdrawal claims |
-| `0x0A` | spot | Two-asset limit/market order matching, settling both legs immediately |
-
-Full writeup: [[Modules]].
-
----
-
-## How machines pay: 402LXP
-
-HTTP already had a status for "you owe me money": **402 Payment Required**. LayerX uses it.
-
-The API answers with a price. Your agent pays from a **payer grant** — a signed permission that caps how much may be taken and what for. The service delivers against the receipt. No checkout, no stored card, no session, no human.
-
-| Op | Meaning |
-| --- | --- |
-| `SEND` | Your agent pushes the money |
-| `RECEIVE` | The payee pulls, within your grant |
-
-You pay for work done (bytes, signatures, state) — not a zero-fee line. The specified base fee is **5,000 µUSDX** (~½¢) per activity. See [[Payments]] and [[Fees]].
+| `0x07` | governance | Identity, grants, parameter changes, handover |
+| `0x08` | bridge | Custody credit on the Paxeer X chain, and withdrawal claims |
+| `0x09` | programs | Guest WASM execution; emits transfer sets, never writes balances |
+| `0x0A` | spot | Two-asset limit and market orders, settling both legs immediately |
 
 ---
 
-## Finality ladder (L0 → L4)
+## Status
 
-An activity is not final all at once. Each step names who is on the hook if the claim is wrong.
+The limited beta has not opened yet. The gateway API becomes available when it does. This is a mainnet beta on real value, so there is no faucet for general use; approved developers receive test allocations from the team.
 
-| Step | Name | What it means |
-| --- | --- | --- |
-| L0 | Accepted | The sequencer orders the activity into the current batch |
-| L1 | Sealed | The batch is sealed; ordering is fixed |
-| L2 | Distributed | The sealed batch goes to the guarantor quorum for re-execution |
-| L3 | Attested | Bonded guarantors re-execute and attest byte-identical results |
-| L4 | Settled | The checkpoint lands on Paxeer L1. Custody never leaves Paxeer |
-
-The guarantee behind a batch is **not a validity proof**. It is bonded re-execution, a challenge window, and withdrawal limits. Walk [[Finality]] and [[Security]].
-
----
-
-## Project status
-
-| | |
-| --- | --- |
-| **Stage** | The limited beta has not opened yet. Ordinary activity executes on LayerX; checkpoints settle to Paxeer. |
-| **Source** | Licensed under the Apache License, Version 2.0. |
-| **Public endpoints** | The public gateway API becomes available when the limited beta opens. Settlement is on Paxeer (EVM chain ID `125`); there is no separate LayerX mainnet. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. |
-| **Token** | There is **no LayerX token** and no token sale. **USDX** is the unit agents hold inside LayerX. **USDL** is the asset held on Paxeer L1 behind it. **PAX** is Paxeer's gas token. |
-| **Contact** | The GitHub repository is the primary public channel. |
-
-Details: [[Status]].
-
----
-
-## Build from source
-
-```sh
-make build
-make test
-make test-contracts
-make paxeer-ci      # optional: Paxeer-specific gate
-make monorepo-ci    # optional: monorepo-wide gate
-```
-
-Normative behavior lives in [`spec/`](https://github.com/Sidiora-Labs/Paxeer-X-Network/tree/main/spec) (KVX first). See [[Developers]].
-
----
-
-## Which LayerX?
-
-This wiki is **LayerX Protocol by Sidiora Labs**, specified as **LXP1**, settling on **Paxeer Network**.
-
-Ours: [sidiora.xyz](https://sidiora.xyz) · [github.com/Sidiora-Labs](https://github.com/Sidiora-Labs) · [paxeer.app](https://paxeer.app)
-
-Other companies use this name. A page that does not trace back to one of those three is a different LayerX.
+Details are on [[Status]].
 
 ---
 
 ## Start here
 
-- [[Protocol]] · [[Modules]] · [[Finality]]
-- [[Payments]] · [[Fees]]
-- [[Developers]] · [[Security]] · [[Status]]
-- [Website](https://layerx.paxeer.app) · [FAQ](https://layerx.paxeer.app/faq)
-- [Design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md)
+- [[Home]]: this overview
+- [[Protocol]]: how activities are verified, ordered, and executed
+- [[Modules]]: the kernel modules and Programs
+- [[Finality]]: how an activity becomes final
+- [[Payments]]: how agents pay
+- [[Fees]]: what activities cost
+- [[Developers]]: building from source, specifications, repository layout, and contributing
+- [[Security]]: the security model and vulnerability reporting
+- [[Status]]: current status and what the repository contains
