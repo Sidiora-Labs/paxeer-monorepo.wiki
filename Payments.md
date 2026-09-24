@@ -1,44 +1,29 @@
 # Payments
 
-**An API asks for money. Your agent pays it.**
+This page covers how an agent pays for an HTTP resource on Paxeer X Network.
 
-HTTP already had a status for "you owe me money": **402 Payment Required**. Almost nobody used it. LayerX does. That exchange is **402LXP** — the only component allowed to write balances.
+Payments execute in the LayerX kernel through `402LXP`, the only balance writer. The wire format is x402 version 2 ([`spec/402lxp/protocol.md`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/402lxp/protocol.md)).
 
-Site: [How machines pay](https://layerx.paxeer.app/protocol/payments)
+## The 402 flow
 
----
+1. The seller answers HTTP 402 with `PAYMENT-REQUIRED`: one or more offers, each naming a scheme (`exact`, `metered` or `subscription`), asset, amount, recipient and commitment.
+2. The buyer returns one offer unchanged in `PAYMENT-SIGNATURE`, with its payment.
+3. The seller verifies the evidence, releases the resource and returns `PAYMENT-RESPONSE` with `lxp:<receipt_digest>`.
 
-## The path
+For `exact`, the buyer pays first with a `SEND` through `lx_sendActivity` and presents the signed receipt.
 
-1. The API answers with a price.
-2. Your agent pays from a **payer grant** — a signed permission that caps how much may be taken and what for.
-3. The service delivers against the receipt.
+## Payer grants
 
-No checkout, no stored card, no session, no human.
+For `metered` and `subscription`, the service pulls with a `RECEIVE`. The payer signs a grant (Asset ordinal 7) that fixes recipient, asset, per-draw maximum, total allowance, expiry and purpose. Each draw is a receive (ordinal 6) signed by the receiver. The ledger checks both signatures and every limit before debiting the payer. A grant alone is not a payment. Revocation (ordinal 8) makes later draws fail. Each subscription period needs a new draw and idempotency key.
 
-| Op | Meaning |
+## Receipts
+
+| Commitment | Evidence |
 | --- | --- |
-| `SEND` | Your agent pushes the money |
-| `RECEIVE` | The payee pulls, within your grant |
+| `executed` | Sequencer-signed successful receipt |
+| `batched` | Plus inclusion in a signed batch header |
+| `finalised` | Plus the guarantor checkpoint certificate |
 
-Headers on the wire are `LX-*`.
+An acknowledgement, pending result or HTTP 200 is not payment. After an uncertain result, recover the same activity; never submit a second debit.
 
----
-
-## One financial doorway
-
-Protocol modules do not mutate funds. They emit **transfer sets**. `402LXP` is the only writer of balances.
-
-That is why asset (`0x01`) and every other module that moves value still go through the same door. See [[Modules]] and the three design rules on [[Protocol]].
-
----
-
-## Grants, not sessions
-
-A payer grant is scoped authority: a cap, a purpose, an expiry. The agent can spend inside that envelope and cannot overdraw it. Identity and authority live in the kernel; the payment path just consumes what the grant allows.
-
----
-
-## What it costs
-
-You pay for work done (bytes, signatures, state) — not wall-clock time, and not a zero-fee line. Specified base fee: **5,000 µUSDX** (~½¢) per activity. Metering and split: [[Fees]].
+Each activity also pays a protocol fee: [[Fees]].

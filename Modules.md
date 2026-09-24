@@ -1,113 +1,63 @@
 # Modules
 
-Nine economic modules (`0x01`–`0x08`, `0x0A`) plus Programs (`0x09`) on a kernel that owns identity and authority.
+This page lists the modules registered in the LayerX kernel with their IDs, and shows how every monetary effect flows through a `402LXP` transfer set.
 
-Oracle intake is a separate outside adapter — not a module ID.
+A module ID is assigned at genesis, stable and never reused. It occupies the high 16 bits of `activity_type`; the low 16 bits are the activity ordinal. An unknown or disabled module is refused before execution.
 
----
-
-## The registered set (0x01–0x0A)
+## Registered modules
 
 | ID | Module | What it does |
 | --- | --- | --- |
-| `0x01` | asset | Transfer sets that move value. `402LXP` is the writer. |
-| `0x02` | escrow | Money held until the terms are met |
-| `0x03` | budget | A hard ceiling on what an agent may spend |
-| `0x04` | stream | Paying continuously, by the unit |
-| `0x05` | service | Agreeing work, proving it, delivering it |
-| `0x06` | perps | Leveraged positions and their margin accounts |
-| `0x07` | governance | Changing protocol settings, on a timelock |
-| `0x08` | bridge | Custody on Paxeer L1, and withdrawal claims |
-| `0x09` | programs | Guest WASM execution. Emits transfer sets; does not write balances |
-| `0x0A` | spot | Two-asset limit/market order matching, settling both legs immediately |
+| `0x01` | asset | Asset registry, sends, receives, payer grants, mint and burn; emits `402LXP` transfer sets and never calls `set_balance` |
+| `0x02` | escrow | Terms live in module state; money moves only as `402LXP` legs into and out of `agent:<did>:escrow:<id>` |
+| `0x03` | budget | A funded ceiling, not a second wallet; delegation is a grant over that ceiling |
+| `0x04` | stream | Pays continuously by time or by a signed meter; draws are `402LXP` legs from `agent:<did>:stream:<id>` |
+| `0x05` | service | Offers, agreements, attestations, delivery and disputes are module state; payment walks through `402LXP`, typically an escrow the agreement names |
+| `0x06` | perps | Positions, margin, funding, liquidation and insurance; losses and fees are transfer legs, and prices enter as signed `ORACLE_PUSH` activities |
+| `0x07` | governance | Identity onboarding, key rotation, recovery-root updates, session-key grants, grant revocation, delegated allowances and sequencer handover |
+| `0x08` | bridge | `LXP_BRIDGE_CREDIT` credits a proven Paxeer X chain deposit from `system:paxeer-reserve`; withdraw requests are asset ordinal 9 |
+| `0x09` | programs | Guest WASM execution (`LXP_MODULE_PROGRAMS`); monetary effects leave as `402LXP` transfer sets |
 
-Module IDs are stable and never reused. They occupy the high 16 bits of `activity_type`. An unknown or epoch-disabled module is refused — not best-effort decoded.
+Governance activities follow the same envelope, authority, ordering, fee and receipt rules as every other activity. The kernel's bridge module is separate from the chain's `layerxBridge` precompile (`0x1016`), which serves the bridge to Ethereum with `layerx-bridge-relayer` and `PaxeerXVault`.
 
-Runtime sources live under `src/modules/` (`asset`, `escrow`, `budget`, `stream`, `service`, `perps`, `governance`, `bridge`, `programs`, `spot`). Since the monorepo integration, the Paxeer settlement stack these modules checkpoint to lives in the same repository at the repository root (EVM chain ID `125`).
+Two surfaces have no module ID. Identity and authority are kernel state. Crossverse is an oracle adapter outside the kernel; its observations enter only as signed oracle activities.
 
----
+## The transfer-set rule
 
-## One doorway for money
+`402LXP` is the single financial doorway. `lxp_apply_transfer_set` is the only balance writer, and `lx_ctx_emit_transfer_set` is a module's only monetary capability.
 
-`402LXP` is the sole balance writer. That is the feature, not a caveat.
+A transfer set has 1 to `LXP_MAX_LEGS` legs. Each leg names `from`, `to`, `asset`, a non-zero `amount`, `reason`, `module_id`, `leg_ordinal`, `context_hash` and `authority_hash`. A set carries one authorization context, one actor sequence, one idempotency key and one receipt. It is atomic: if any leg violates an invariant, the whole set rolls back.
 
-Modules never call `set_balance`. They emit transfer sets — one or more legs with a single authorization context, a single sequence, and a single receipt. All legs commit, or none do. Per asset, Σ debits = Σ credits.
+The ledger checks, in a fixed order so the failure code is deterministic: leg-count bound, non-zero amount, asset registered and unpaused, matching source and destination asset, neither endpoint frozen, authority over every debited account, exact actor sequence, unseen idempotency key, batch timestamp within expiry, net debit within balance, overflow-free credit, and per-asset conservation (`Σ debits == Σ credits`). No balance ever goes negative, and ordinary modules never mint and never burn. Every activity also pays its fee as a leg from `agent:<actor>:main` to `system:fees`.
 
-Locked funds are real accounts, not hidden columns:
+Locked funds are ordinary named accounts, so every movement is a leg:
 
-```
-agent:<did>:main
-agent:<did>:budget:<id>
-agent:<did>:escrow:<id>
-agent:<did>:stream:<id>
-agent:<did>:margin:<position>
-module:programs:value:<account-id>
-system:fees
-system:paxeer-reserve
-```
-
-Opening a position is a transfer into a margin account. Capturing escrow is a transfer out of an escrow account. Ordinary modules do not mint and do not burn.
-
-See Payments and Fees.
-
----
-
-## Not economic modules
-
-| Surface | Where it lives | Module ID |
+| Action | From | To |
 | --- | --- | --- |
-| Identity & authority | Kernel | None — DIDs, keys, grants, rotation, recovery — universal to every activity |
-| Oracle / Crossverse | Outside adapter | None — signed oracle activities enter the ordered history; execution never dials out |
-| Programs | `src/modules/programs`, `programs/` | `0x09` (`LXP_MODULE_PROGRAMS`) — guest execution and program-owned accounts. Not a `402LXP` writer. |
+| Payment | payer `agent:<did>:main` | payee `agent:<did>:main` |
+| Open escrow | `agent:<did>:main` | `agent:<did>:escrow:<id>` |
+| Capture | `agent:<did>:escrow:<id>` | provider `agent:<did>:main` |
+| Spend budget | `agent:<did>:budget:<id>` | recipient `agent:<did>:main` |
+| Stream payment | `agent:<did>:stream:<id>` | recipient `agent:<did>:main` |
+| Perps margin | `agent:<did>:main` | `agent:<did>:margin:<position>` |
+| Deposit | `system:paxeer-reserve` | `agent:<did>:main` |
+| Withdrawal | `agent:<did>:main` | `system:paxeer-withdrawals` |
 
----
+`system:paxeer-reserve` mirrors custody on the Paxeer X chain as an ordinary account, so deposits and withdrawals conserve value too.
 
-## What each module is for
+## Programs
 
-**asset.** SEND and RECEIVE compile to the same internal transfer. RECEIVE requires a payer grant: one recipient, one account, caps, purpose, expiry. No wildcards.
+Programs run guest WASM under the authority of the activity that invoked them and can never widen it.
 
-**escrow.** Lock, capture, release. Terms are module state; money moves only as `402LXP` legs.
+- A program account is derived from `program_id` and a seed under a domain-separated hash. Derivation is not registration, funding or debit authority.
+- A principal funds a program account through an ordinary `Transfer402` grant; spending uses the separate, bounded `ProgramSpend` capability.
+- Across a program-to-program call, a spending grant may only be narrowed.
+- Every monetary effect a program produces is a `402LXP` transfer set; programs never write balances.
 
-**budget.** Fund a ceiling, spend from it, expire or revoke it. Delegation is a grant, not a second wallet.
-
-**stream.** Continuous, metered payment by the unit, drawn under the same conservation rules.
-
-**service.** Offers, commitments, delivery attestations, acceptance, disputes. Payment still walks through `402LXP`.
-
-**perps.** Positions, margin, funding, liquidation, insurance. Losses and fees are transfer legs, not shadow balances.
-
-**governance.** Parameter changes on a timelock. Emergency freezes are named, narrow, and themselves activities.
-
-**bridge.** Deposits and withdrawals against Paxeer custody. The reserve mirror is an ordinary account so conservation still holds. This is a different surface from the Paxeer-side `layerxbridge` module and precompile that bridges Paxeer to external chains.
-
-**spot.** Two-asset limit and market orders on a price-time book; every fill settles both legs immediately through the asset module.
-
----
-
-## Programs: module `0x09`
-
-Programs run untrusted guest code on a deterministic WASM runtime under the authority of the activity that invoked them. The kernel registers it as `LXP_MODULE_PROGRAMS = 9`. It never gains balance-writing authority — every monetary effect it produces compiles to a `402LXP` transfer set the kernel applies. The runtime, registry, SDKs, and porting kits live under `programs/`.
-
-- **Program-owned accounts.** Derived deterministically from `(program_id, seed)` under a domain-separated hash that is disjoint from principal account ids. No principal can claim or sign for a program account; deriving one conveys no spending authority. A principal can fund a program account but can never authorize debits from it. Program value accounts appear on the money map as `module:programs:value:<account-id>`.
-- **Downward-only spending grants.** A program-to-program call can convey a bounded spending grant over the caller's own derived accounts. It narrows only — asset, destination, source, and amount may shrink, never grow. Any widening is refused with the same typed escalation error principal grants use, and no partial transfer set survives.
-- **Occupancy settlement.** State that persists is paid for as long as it persists. Occupancy meters namespace bytes held across protocol batches, priced by the fee schedule and charged to the account declared responsible for that namespace, settled as `402LXP` legs and bound into the batch receipt.
-- **Protocol-backed balances.** A program's balance is real protocol state, read from the account tree through Merkle proofs — not a registry counter. `402LXP` stays the only writer; programs emit transfer sets and never call `set_balance`.
-
-See `programs/README.md`.
-
----
+See [programs/README.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/programs/README.md) and the [Programs reference](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/wiki/Programs.md).
 
 ## Kernel boundary
 
-The kernel understands identities, accounts, assets, authority, sequences, fees, receipts, checkpoints, and module dispatch. It does not understand funding rates or delivery acceptance.
+Each module implements `genesis`, `decode`, `validate` (read-only), `execute` (effects to a buffer only), deterministic epoch hooks and `state_root`. Its context handle is its complete capability set: namespaced state, emit transfer set, emit event, batch timestamp and charge gas. There is no `now()`, `random()`, `http()` or `set_balance()`.
 
-Each module implements `genesis`, `decode`, `validate` (read-only), `execute` (effects to a buffer only), epoch hooks, and `state_root`. The context handle is the complete capability set: namespaced KV, emit transfer set, emit event, batch timestamp, charge gas. There is no `now()`, no `random()`, no `http()`, and no `set_balance()`.
-
----
-
-## Start here
-
-- [[Home]]
-- [[Protocol]] — LXC envelope and the three rules
-- [[Finality]] — L0 → L4
-- [Design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md) § modules
+Source: [protocol design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md). See also [[Protocol]], [[Finality]], [[Payments]] and [[Fees]].
