@@ -4,9 +4,9 @@ Bonded replay, then Paxeer custody. A batch is not "proven valid." A threshold o
 
 Site: Security model · Normative: Threat model (`LXP1`)
 
-Report a suspected vulnerability through GitHub private vulnerability reporting — see the repo [SECURITY.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/SECURITY.md). Do not open a public issue.
+Report a suspected vulnerability through GitHub private vulnerability reporting — see the repo [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md). Do not open a public issue.
 
-Limited beta opens September 7. Source is open for inspection while we qualify the public lane.
+The public network exposes a gateway API and a faucet. Source is licensed under the Apache License, Version 2.0.
 
 ---
 
@@ -33,7 +33,7 @@ They can attest or withhold. They cannot rewrite state.
 
 A checkpoint accepted on Paxeer means: a bonded quorum claims to have replayed this batch and stored its data. That is an economic attestation, not a validity proof. If a threshold colludes — or they all run the same buggy binary — an invalid root can be finalized. The answer is bonds, slashing, a challenge window, and the right to exit — not a slogan that the math "proved" the batch.
 
-Walk the ladder on Finality (L0 → L4).
+Walk the ladder on [[Finality]] (L0 → L4).
 
 ---
 
@@ -90,7 +90,7 @@ Mirrors are not vaults, portals, or settlement domains. Withdrawal and emergency
 
 ## Paxeer, now in this repository
 
-The Paxeer Network node lives in `paxeer-network/` of [Sidiora-Labs/LayerX-Protocol](https://github.com/Sidiora-Labs/LayerX-Protocol). LayerX settlement contracts (custody, checkpoints, bonds, claims, exits) remain in repo-root `contracts/`.
+The Paxeer Network node lives at the repository root of [Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network) (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`). LayerX settlement contracts (custody, checkpoints, bonds, claims, exits) remain in `contracts/`.
 
 Checking the L1 into the monorepo makes review easier. It does not move custody onto LayerX, and it does not give Paxeer a second write path into `402LXP`. Settlement is still Paxeer (EVM chain ID `125`).
 
@@ -100,6 +100,6 @@ Checking the L1 into the monorepo makes review easier. It does not move custody 
 
 Use the repository Security tab (private advisory). Include commit, component, reproduction, violated invariant, and whether sequencer / guarantor / governance / custody privilege is required.
 
-No public issue, no probing infrastructure you do not own. Policy: [SECURITY.md](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/SECURITY.md).
+No public issue, no probing infrastructure you do not own. Policy: [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md).
 
-Fees that pay sequencers, guarantors, and the insurance fund: Fees.
+Fee treasury and schedule: [[Fees]].

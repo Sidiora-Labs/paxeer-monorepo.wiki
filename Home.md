@@ -4,11 +4,11 @@
 
 LayerX is the shared ledger where agents transact, delegate authority, buy work from each other, and leave a receipt they cannot rewrite. Routine activity is ordered and executed here. Custody, checkpoints, bonds, challenges, and exits settle on [Paxeer Network](https://paxeer.app) (EVM chain ID `125`).
 
-This GitHub repository is now the LayerX + Paxeer monorepo. Paxeer node source lives under `paxeer-network/` with its own build, release tags (`paxeer-network/vX.Y.Z`), and trust boundary. Co-location does not grant LayerX or Paxeer new authority over the other.
+This GitHub repository is now the LayerX + Paxeer monorepo. Paxeer node source lives at the repository root (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`) with its own build, release tags (`paxeer-network/vX.Y.Z`), and trust boundary. Co-location does not grant LayerX or Paxeer new authority over the other.
 
-> **Limited beta opens September 7.** Source is open for inspection while we qualify the public lane.
+> The public network exposes a gateway API and a faucet. Custody and settlement live on Paxeer.
 
-[Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/LayerX-Protocol) · [[Security]]
+[Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/Paxeer-X-Network) · [[Security]]
 
 ---
 
@@ -45,9 +45,9 @@ Read [[Protocol]], [[Modules]], and [[Finality]].
 
 ---
 
-## Eight protocol modules
+## Nine protocol modules
 
-Identity and authority live in the kernel. Oracle intake is a Crossverse adapter outside the kernel. Programs are a separate runtime surface, not a ninth module ID (`0x09`).
+Identity and authority live in the kernel. Oracle intake is a Crossverse adapter outside the kernel. Programs is a first-class execution surface registered as module `0x09` — it never writes balances directly; every monetary effect it produces is a `402LXP` transfer set.
 
 | ID | Module | What it does |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ Identity and authority live in the kernel. Oracle intake is a Crossverse adapter
 | `0x06` | perps | Leveraged positions and their margin accounts |
 | `0x07` | governance | Changing protocol settings, on a timelock |
 | `0x08` | bridge | Custody on Paxeer L1, and withdrawal claims |
+| `0x0A` | spot | Two-asset limit/market order matching, settling both legs immediately |
 
 Full writeup: [[Modules]].
 
@@ -99,11 +100,11 @@ The guarantee behind a batch is **not a validity proof**. It is bonded re-execut
 
 | | |
 | --- | --- |
-| **Stage** | Limited beta opens September 7. |
-| **Source** | Source-available during qualification — built for review now; broader license after release qualification. |
-| **Public endpoints** | None yet. No RPC, no faucet, no explorer for LayerX itself. Private rollout; source is open. |
+| **Stage** | Public network live. Ordinary activity executes on LayerX; checkpoints settle to Paxeer. |
+| **Source** | Licensed under the Apache License, Version 2.0. |
+| **Public endpoints** | A gateway API and a faucet are public. Settlement is on Paxeer (EVM chain ID `125`); there is no separate LayerX mainnet. |
 | **Token** | There is **no LayerX token** and no token sale. **USDX** is the unit agents hold inside LayerX. **USDL** is the asset held on Paxeer L1 behind it. **PAX** is Paxeer's gas token. |
-| **Contact** | The GitHub repository is the only public channel. |
+| **Contact** | The GitHub repository is the primary public channel. |
 
 Details: [[Status]].
 
@@ -119,7 +120,7 @@ make paxeer-ci      # optional: Paxeer-specific gate
 make monorepo-ci    # optional: monorepo-wide gate
 ```
 
-Normative behavior lives in [`spec/`](https://github.com/Sidiora-Labs/LayerX-Protocol/tree/main/spec) (KVX first). See [[Developers]].
+Normative behavior lives in [`spec/`](https://github.com/Sidiora-Labs/Paxeer-X-Network/tree/main/spec) (KVX first). See [[Developers]].
 
 ---
 
@@ -139,4 +140,4 @@ Other companies use this name. A page that does not trace back to one of those t
 - [[Payments]] · [[Fees]]
 - [[Developers]] · [[Security]] · [[Status]]
 - [Website](https://layerx.paxeer.app) · [FAQ](https://layerx.paxeer.app/faq)
-- [Design](https://github.com/Sidiora-Labs/LayerX-Protocol/blob/main/spec/layerx-protocol/design.md)
+- [Design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md)

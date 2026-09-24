@@ -1,12 +1,12 @@
 # Modules
 
-Eight economic modules on a kernel that owns identity and authority.
+Nine economic modules (`0x01`–`0x08`, `0x0A`) plus Programs (`0x09`) on a kernel that owns identity and authority.
 
-Programs and oracle intake are separate surfaces — not extra module IDs.
+Oracle intake is a separate outside adapter — not a module ID.
 
 ---
 
-## The registered set (0x01–0x08)
+## The registered set (0x01–0x0A)
 
 | ID | Module | What it does |
 | --- | --- | --- |
@@ -18,10 +18,12 @@ Programs and oracle intake are separate surfaces — not extra module IDs.
 | `0x06` | perps | Leveraged positions and their margin accounts |
 | `0x07` | governance | Changing protocol settings, on a timelock |
 | `0x08` | bridge | Custody on Paxeer L1, and withdrawal claims |
+| `0x09` | programs | Guest WASM execution. Emits transfer sets; does not write balances |
+| `0x0A` | spot | Two-asset limit/market order matching, settling both legs immediately |
 
 Module IDs are stable and never reused. They occupy the high 16 bits of `activity_type`. An unknown or epoch-disabled module is refused — not best-effort decoded.
 
-Runtime sources live under `src/modules/` (`asset`, `escrow`, `budget`, `stream`, `service`, `perps`, `governance`, `bridge`, plus `programs` as a separate surface). Since the monorepo integration, the Paxeer settlement stack these modules checkpoint to lives in the same repository under `paxeer-network/` (EVM chain ID `125`).
+Runtime sources live under `src/modules/` (`asset`, `escrow`, `budget`, `stream`, `service`, `perps`, `governance`, `bridge`, `programs`, `spot`). Since the monorepo integration, the Paxeer settlement stack these modules checkpoint to lives in the same repository at the repository root (EVM chain ID `125`).
 
 ---
 
@@ -50,13 +52,13 @@ See Payments and Fees.
 
 ---
 
-## Not modules
+## Not economic modules
 
-| Surface | Where it lives | Why it is not `0x09` / `0x0A` |
+| Surface | Where it lives | Module ID |
 | --- | --- | --- |
-| Identity & authority | Kernel | DIDs, keys, grants, rotation, recovery — universal to every activity |
-| Oracle / Crossverse | Outside adapter | Signed oracle activities enter the ordered history; execution never dials out |
-| Programs | Separate runtime (`src/modules/programs`, `programs/`) | Guest execution and program-owned accounts — a first-class surface, not a ninth economic module ID on this table |
+| Identity & authority | Kernel | None — DIDs, keys, grants, rotation, recovery — universal to every activity |
+| Oracle / Crossverse | Outside adapter | None — signed oracle activities enter the ordered history; execution never dials out |
+| Programs | `src/modules/programs`, `programs/` | `0x09` (`LXP_MODULE_PROGRAMS`) — guest execution and program-owned accounts. Not a `402LXP` writer. |
 
 ---
 
@@ -76,13 +78,15 @@ See Payments and Fees.
 
 **governance.** Parameter changes on a timelock. Emergency freezes are named, narrow, and themselves activities.
 
-**bridge.** Deposits and withdrawals against Paxeer custody. The reserve mirror is an ordinary account so conservation still holds.
+**bridge.** Deposits and withdrawals against Paxeer custody. The reserve mirror is an ordinary account so conservation still holds. This is a different surface from the Paxeer-side `layerxbridge` module and precompile that bridges Paxeer to external chains.
+
+**spot.** Two-asset limit and market orders on a price-time book; every fill settles both legs immediately through the asset module.
 
 ---
 
-## Programs: the first-class execution surface
+## Programs: module `0x09`
 
-Programs run untrusted guest code on a deterministic WASM runtime under the authority of the activity that invoked them. A program is a first-class surface, not a ninth economic module, and it never gains balance-writing authority — every monetary effect it produces compiles to a `402LXP` transfer set the kernel applies. The runtime, registry, SDKs, and porting kits live under `programs/`.
+Programs run untrusted guest code on a deterministic WASM runtime under the authority of the activity that invoked them. The kernel registers it as `LXP_MODULE_PROGRAMS = 9`. It never gains balance-writing authority — every monetary effect it produces compiles to a `402LXP` transfer set the kernel applies. The runtime, registry, SDKs, and porting kits live under `programs/`.
 
 - **Program-owned accounts.** Derived deterministically from `(program_id, seed)` under a domain-separated hash that is disjoint from principal account ids. No principal can claim or sign for a program account; deriving one conveys no spending authority. A principal can fund a program account but can never authorize debits from it. Program value accounts appear on the money map as `module:programs:value:<account-id>`.
 - **Downward-only spending grants.** A program-to-program call can convey a bounded spending grant over the caller's own derived accounts. It narrows only — asset, destination, source, and amount may shrink, never grow. Any widening is refused with the same typed escalation error principal grants use, and no partial transfer set survives.
@@ -103,7 +107,7 @@ Each module implements `genesis`, `decode`, `validate` (read-only), `execute` (e
 
 ## Start here
 
-- Home
-- Protocol — LXC envelope and the three rules
-- Finality — L0 → L4
-- Design § modules
+- [[Home]]
+- [[Protocol]] — LXC envelope and the three rules
+- [[Finality]] — L0 → L4
+- [Design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md) § modules

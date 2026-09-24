@@ -4,7 +4,7 @@ One signed record per action. One doorway for money. One result anyone can repla
 
 LayerX is the activity, execution, and accounting layer for autonomous agents. Paxeer Network (EVM chain ID `125`) holds custody, checkpoints, bonds, challenges, and exits. A normal payment or agent action does not require a Paxeer transaction.
 
-LayerX and the Paxeer settlement stack now live in one monorepo. Co-location keeps the protocol, the settlement network, the developer surfaces, and their automation auditable in one place while preserving their separate build, release, and trust boundaries — repository co-location grants neither side new authority over the other. LayerX settles on Paxeer; the settlement code lives under `paxeer-network/`.
+LayerX and the Paxeer settlement stack now live in one monorepo. Co-location keeps the protocol, the settlement network, the developer surfaces, and their automation auditable in one place while preserving their separate build, release, and trust boundaries — repository co-location grants neither side new authority over the other. LayerX settles on Paxeer; the settlement code lives at the repository root (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`).
 
 Normative behavior lives in `spec/` (KVX first). This page is the human read of that design.
 
@@ -74,9 +74,9 @@ Oracle prices enter as signed activities through a Crossverse adapter — outsid
 
 ---
 
-## Programs: a first-class execution surface
+## Programs: module `0x09`
 
-Programs are where untrusted guest code runs. They are a first-class surface alongside the eight economic modules — not a ninth economic module ID. A program executes inside the authority of the activity that invoked it, on a deterministic WASM runtime, and it never gains balance-writing authority: every monetary effect it produces compiles to a `402LXP` transfer set applied by the kernel. The runtime, registry, SDKs, and porting kits live under `programs/`.
+Programs are where untrusted guest code runs. The kernel registers them as module ID `9` (`LXP_MODULE_PROGRAMS`). They sit alongside the nine economic modules (`0x01`–`0x08`, `0x0A`) but are not a `402LXP` writer. A program executes inside the authority of the activity that invoked it, on a deterministic WASM runtime, and it never gains balance-writing authority: every monetary effect it produces compiles to a `402LXP` transfer set applied by the kernel. The runtime, registry, SDKs, and porting kits live under `programs/`.
 
 Four rules define the programs money story:
 
@@ -113,13 +113,13 @@ You pay for the work an activity does — bytes, signatures, state — not a zer
 
 ## Status
 
-Limited beta opens September 7. Source is open for inspection while the public lane is qualified. There is no public RPC, faucet, or explorer for LayerX itself yet, and no public LayerX mainnet — custody and settlement live on Paxeer.
+The public network exposes a gateway API and a faucet. Custody and settlement live on Paxeer (EVM chain ID `125`). LayerX is licensed under the Apache License, Version 2.0.
 
 ---
 
 ## Start here
 
-- Home
-- Modules — the eight economic modules and the programs surface
-- Finality — L0 → L4
-- Design § protocol
+- [[Home]]
+- [[Modules]] — the nine economic modules and the programs surface
+- [[Finality]] — L0 → L4
+- [Design](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/design.md) § protocol

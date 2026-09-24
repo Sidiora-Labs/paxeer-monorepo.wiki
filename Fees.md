@@ -28,34 +28,26 @@ There is no LayerX token. See [[Status]].
 
 ---
 
-## Seven things are measured
+## What is measured
 
-| Meter | What it counts |
+The committed schedule (`lxp_fee_params`) prices a fixed set of inputs:
+
+| Input | What it counts |
 | --- | --- |
-| `BYTES` | Size of the signed record |
-| `SIGVERIFY` | Each verified signature |
-| `STATE_READ` | Each stored-state read |
-| `STATE_WRITE` | Each stored-state write (costs more than a read) |
-| `HASH` | Hash operations on activity bytes and commitments |
-| `TRANSFER_LEG` | Each leg of a transfer set |
-| `MODULE_STEP` | Module-local steps inside an activity |
+| `base_fee` | Flat charge on every activity |
+| `per_activity_type_unit` | Per-module-and-ordinal weight (asset ordinals use a named flat price instead) |
+| `per_encoded_byte` | Size of the canonically encoded activity |
+| `per_execution_unit` | Execution work the activity performs |
+| `per_storage_unit` | Storage the activity touches |
+| `multiplier_basis_points` | Congestion multiplier applied to the total, same for everyone, visible before you sign |
 
-Never wall-clock time. Anyone re-running the activity counts the same work and reaches the same price.
+Never wall-clock time. Anyone re-running the activity counts the same work and reaches the same price. See [[Modules]] for how asset ordinals and module prices are named.
 
 ---
 
 ## Where the fee goes
 
-Proportions are fixed in the protocol:
-
-| Share | bps |
-| --- | --- |
-| Sequencer | 3000 |
-| Guarantor quorum | 3000 |
-| Insurance fund | 2000 |
-| Treasury | 2000 |
-
-The money goes to the parties carrying the risk, and to the reserve that stands behind failures.
+The charge is a single `402LXP` transfer leg into the protocol treasury account `system:fees`, tagged `LXP_REASON_PROTOCOL_FEE`. Guarantors and sequencers are compensated through the bonding and settlement design covered in [[Security]] and [[Finality]], not through a per-activity revenue split.
 
 ---
 
