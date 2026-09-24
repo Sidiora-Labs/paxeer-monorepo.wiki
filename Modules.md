@@ -17,6 +17,7 @@ A module ID is assigned at genesis, stable and never reused. It occupies the hig
 | `0x07` | governance | Identity onboarding, key rotation, recovery-root updates, session-key grants, grant revocation, delegated allowances and sequencer handover |
 | `0x08` | bridge | `LXP_BRIDGE_CREDIT` credits a proven Paxeer X chain deposit from `system:paxeer-reserve`; withdraw requests are asset ordinal 9 |
 | `0x09` | programs | Guest WASM execution (`LXP_MODULE_PROGRAMS`); monetary effects leave as `402LXP` transfer sets |
+| `0x0A` | spot | Two-asset limit and market orders on the shared perps price-time book (`LXP_MODULE_SPOT`); each fill settles both legs immediately through the asset module as `402LXP` legs |
 
 Governance activities follow the same envelope, authority, ordering, fee and receipt rules as every other activity. The kernel's bridge module is separate from the chain's `layerxBridge` precompile (`0x1016`), which serves the bridge to Ethereum with `layerx-bridge-relayer` and `PaxeerXVault`.
 
