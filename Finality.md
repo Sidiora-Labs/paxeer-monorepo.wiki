@@ -1,70 +1,47 @@
 # Finality
 
-Ordered instantly in-channel. Anchored to Paxeer on the L0 → L4 ladder.
+This page covers the finality levels of an activity executed in the LayerX kernel and how its checkpoint settles on the Paxeer X chain.
 
-An activity is not final all at once. Each step names who is on the hook if the claim turns out to be wrong. The guarantee behind a batch is not a validity proof. It is bonded re-execution, a challenge window, and withdrawal limits.
+Finality is a property of checkpoints. Activities produce receipts, receipts are sealed into batches, a checkpoint covers batches, and the checkpoint settles on the Paxeer X chain.
 
-LayerX and the Paxeer settlement stack now live in one monorepo, so the whole path — from the sequencer that orders an activity to the Paxeer contracts that register a checkpoint — is auditable in one place. Paxeer Network is EVM chain ID `125`, and its node and contracts live at the repository root. Custody still only moves on the Paxeer side; co-location changes nothing about the trust boundary.
+## The five levels
 
----
-
-## The ladder
-
-| Step | Name | What it means | Who is on the hook |
+| Level | Name | Reached when | A holder may rely on |
 | --- | --- | --- | --- |
-| L0 | Accepted | The sequencer orders the activity into the current batch and issues a receipt chained to the state root | The sequencer, for inclusion and ordering in this batch |
-| L1 | Sealed | The batch is sealed. Ordering is now fixed. Empty-seal / liveness timers apply if the sequencer stalls | Sequencer liveness; replicas hold the sealed bytes |
-| L2 | Distributed | The sealed batch and DA bundle go to the guarantor quorum for independent re-execution | Data availability: anyone must be able to replay |
-| L3 | Attested | Bonded guarantors re-execute and attest byte-identical results | Guarantor bonds. Conflicting attestations slash |
-| L4 | Settled | The checkpoint lands on Paxeer L1. Custody never leaves Paxeer | Paxeer custody, challenge window, withdrawal limits, emergency exits |
+| L0 | accepted | The sequencer admitted it | Nothing; a courtesy acknowledgement |
+| L1 | sealed | Inside a signed, fsynced batch | Ordering is fixed and the sequencer is cryptographically accountable |
+| L2 | distributed | The DA object is held by `T` guarantors | Anyone can replay and reproduce it; it survives sequencer loss |
+| L3 | attested | `T` guarantor signatures exist | Bonded capital stands behind the state root |
+| L4 | settled | Certificate accepted on the Paxeer X chain and the challenge window elapsed | Withdrawals and exits against this root are payable |
 
-Fast path is L0–L1: agents get a receipt in-channel. Settlement path is L2–L4: the same history becomes something Paxeer will hold and an exit can prove against.
+Clients must be told the level of every receipt. Anything at or below L1 is revocable by sequencer loss; nothing at L2 or above is. `PARAM_CHALLENGE_WINDOW_MS` separates L3 from L4. `N` is the number of active, fully bonded guarantors and `T` the threshold: `T >= floor(2N/3) + 1`, `T >= 3`, `N >= 4`.
 
----
+## Public commitment names
 
-## What stands behind a batch
+The gateway's three commitment names are evidence requirements, not progress labels, and none replaces the L0 to L4 lifecycle.
 
-Independent operators re-run every batch and check that they get the same result, byte for byte. They are guarantors. A signature is an attestation, not a SNARK.
+| Name | Evidence |
+| --- | --- |
+| `executed` | A verified canonical receipt |
+| `batched` | `executed`, plus the authenticated receipt proof whose `canonical_value` equals the receipt |
+| `finalised` | `batched`, plus the latest finalised checkpoint evidence whose `canonical_header` equals the proof's signed batch header |
 
-Before an activity is L4-settled, what stands behind it is:
+The gateway never converts a stronger request into a weaker success. The wire spelling is `finalised`; `ack`, `accepted` and `finalized` are invalid (`-32602`).
 
-- guarantor bonds,
-- the challenge window,
-- limits on how fast anything can be withdrawn.
+## Settlement on the Paxeer X chain
 
-Those put a price on what a dishonest quorum could cost you. The whitepaper and security model name the risks that remain.
+1. The sequencer seals each batch into a signed header that commits to its state and Merkle roots.
+2. Each guarantor replays every transition from `previous_state_root`, recomputes every root without trusting the sequencer, and holds the DA object before it signs. A guarantor whose replay disagrees refuses to sign and publishes its own root.
+3. `layerx-guarantor` submits the certificate to `layerxAnchor` (`0x1014`) with `submitCheckpoint`.
+4. The chain verifies only hashes, signatures, counters and Merkle paths: `checkpoint_id` recomputes, the number is head plus one, the start root equals the stored end root, the epoch matches the sequencer registry, and at least `T` active members signed. It never parses an activity, receipt, order, agreement or transfer.
+5. A withdrawal is a `402LXP` transfer to `system:paxeer-withdrawals`. It is payable only after a finalised checkpoint covers it, and at most once, by consuming a unique nullifier. Payouts are held while the challenge window is open; a successful fraud, availability or equivocation challenge cancels them and slashes the attesting guarantors.
 
----
+## Limits
 
-## Everything in the batch replays — including programs
+- An attestation is a bonded assertion, not a proof: if more than `N - T` guarantors collude with the sequencer, an invalid state root can settle.
+- Finality does not guarantee censorship resistance, the truth of inputs or liveness.
+- There is no fork-choice rule; ambiguity halts the chain. Sequencer equivocation stops attestation, and guarantor equivocation is slashable.
+- After sequencer loss (no batch within `PARAM_LIVENESS_TIMEOUT_MS`, proven equivocation or a governance halt), the chain resumes from the highest batch at L2 or above. Later batches are discarded and their L1 receipts are void. A governance-selected successor replays from the last L4 checkpoint and must reproduce every root.
+- If no successor is registered within `PARAM_EXIT_INACTIVITY_MS` of the last settled checkpoint, the Paxeer X chain enters emergency-exit mode: agents withdraw against the last settled `end_state_root` with balance proofs, and no sequencer is needed.
 
-A batch is not just payments. Program calls, program-owned account transfers, and storage-occupancy settlement all land in the same ordered history and are re-executed the same way. Program execution is deterministic for exactly this reason: guarantors must reach byte-identical results, and every monetary effect a program produces is a `402LXP` transfer set carried in the batch, never a private balance write. Occupancy charges — rent on namespace bytes held across batches — settle into the batch receipt as replay-checkable evidence, so a guarantor can reproduce them from the log alone.
-
----
-
-## Sequencer stall (named, not silent)
-
-If the sequencer stops sealing, the protocol does not pretend otherwise. The security model specifies empty-seal and liveness timers and an exit path onto Paxeer. LayerX is designed so ordinary activity never requires a Paxeer transaction — and so an exit still exists when the fast path is stuck.
-
----
-
-## Replay is the authority
-
-The append-only activity log is the record. Database indexes are disposable. Replicas serve full history. Guarantors replay before they attest. A node that cannot reproduce a state root from the log is not a source of truth.
-
-That is why consensus execution forbids floating point, local clocks, and unstable iteration: L3 only works if two honest machines get the same bytes.
-
----
-
-## What LayerX is not claiming here
-
-This ladder is how LayerX qualifies a checkpoint onto Paxeer. It is not "final on L0." Receipts at accept are evidence of ordering in-channel. Custody moves on the Paxeer side at L4. The limited beta has not opened yet, so the public gateway API is not available until it does; custody and settlement live on Paxeer (EVM chain ID `125`) regardless. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team.
-
----
-
-## Start here
-
-- [[Home]]
-- [[Protocol]] — LXC envelope and the three rules
-- [[Modules]] — the nine economic modules and the programs surface
-- [[Security]]
+Sources: [checkpointing](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/docs/checkpointing.md), [commitment levels](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/wiki/CommitmentLevels.md). See also [[Protocol]], [[Modules]] and [[Security]].
