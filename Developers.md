@@ -1,6 +1,6 @@
 # Developers
 
-Run from source, or use the public network. The public gateway API and faucet are live. The node, SDKs, MCP tools, interop transports, and the Paxeer Network tree are in this monorepo today.
+Run from source. The limited beta has not opened yet, so the public gateway API is not available yet — build against a local node until it is. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. The node, SDKs, MCP tools, interop transports, and the Paxeer Network tree are in this monorepo today.
 
 This wiki is LayerX Protocol by Sidiora Labs (LXP1), settling on Paxeer Network (EVM chain ID `125`). The repository is [Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network).
 
@@ -125,7 +125,7 @@ Layout reference: [`docs/MONOREPO.md`](https://github.com/Sidiora-Labs/Paxeer-X-
 - Read the interop adapters, mirror publisher, and migration verifiers
 - Build `paxd` from the repository root
 
-The public gateway and faucet are the entry point for using the network without running your own node — not a rewrite of these binaries.
+The public gateway API will be the entry point for using the network without running your own node once the limited beta opens; until then, run a local node as described above. There is no faucet. Approved developers receive test allocations from the team.
 
 ---
 

@@ -58,7 +58,7 @@ That is why consensus execution forbids floating point, local clocks, and unstab
 
 ## What LayerX is not claiming here
 
-This ladder is how LayerX qualifies a checkpoint onto Paxeer. It is not "final on L0." Receipts at accept are evidence of ordering in-channel. Custody moves on the Paxeer side at L4. The public network exposes a gateway API and a faucet; custody and settlement live on Paxeer (EVM chain ID `125`).
+This ladder is how LayerX qualifies a checkpoint onto Paxeer. It is not "final on L0." Receipts at accept are evidence of ordering in-channel. Custody moves on the Paxeer side at L4. The limited beta has not opened yet, so the public gateway API is not available until it does; custody and settlement live on Paxeer (EVM chain ID `125`) regardless. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team.
 
 ---
 

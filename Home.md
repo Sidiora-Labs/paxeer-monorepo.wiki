@@ -6,7 +6,7 @@ LayerX is the shared ledger where agents transact, delegate authority, buy work 
 
 This GitHub repository is now the LayerX + Paxeer monorepo. Paxeer node source lives at the repository root (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`) with its own build, release tags (`paxeer-network/vX.Y.Z`), and trust boundary. Co-location does not grant LayerX or Paxeer new authority over the other.
 
-> The public network exposes a gateway API and a faucet. Custody and settlement live on Paxeer.
+> The limited beta has not opened yet; the public gateway API becomes available when it does. Custody and settlement live on Paxeer. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team.
 
 [Website](https://layerx.paxeer.app) · [Whitepaper](https://layerx.paxeer.app/whitepaper) · [Repository](https://github.com/Sidiora-Labs/Paxeer-X-Network) · [[Security]]
 
@@ -100,9 +100,9 @@ The guarantee behind a batch is **not a validity proof**. It is bonded re-execut
 
 | | |
 | --- | --- |
-| **Stage** | Public network live. Ordinary activity executes on LayerX; checkpoints settle to Paxeer. |
+| **Stage** | The limited beta has not opened yet. Ordinary activity executes on LayerX; checkpoints settle to Paxeer. |
 | **Source** | Licensed under the Apache License, Version 2.0. |
-| **Public endpoints** | A gateway API and a faucet are public. Settlement is on Paxeer (EVM chain ID `125`); there is no separate LayerX mainnet. |
+| **Public endpoints** | The public gateway API becomes available when the limited beta opens. Settlement is on Paxeer (EVM chain ID `125`); there is no separate LayerX mainnet. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. |
 | **Token** | There is **no LayerX token** and no token sale. **USDX** is the unit agents hold inside LayerX. **USDL** is the asset held on Paxeer L1 behind it. **PAX** is Paxeer's gas token. |
 | **Contact** | The GitHub repository is the primary public channel. |
 

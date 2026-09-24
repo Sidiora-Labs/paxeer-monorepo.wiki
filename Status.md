@@ -1,13 +1,15 @@
 # Development status
 
-## Current status: public network live
+## Current status: limited beta not yet open
 
-LayerX is under active development and ongoing release qualification. The public network exposes a gateway API and a faucet.
+LayerX is under active development and ongoing release qualification. The limited beta has not opened yet; the public gateway API becomes available when it does.
 
 | Milestone | Status |
 | --- | --- |
 | Source publication | Complete |
-| Public gateway and faucet | Live |
+| Limited beta | Pending |
+| Public gateway API | Pending |
+| Developer test allocations | Available to approved developers |
 | Open-source license | Complete — Apache License, Version 2.0 |
 | Broader qualification (aggregate, sanitizer, cluster, and historical gates) | Ongoing |
 
@@ -15,7 +17,7 @@ LayerX is under active development and ongoing release qualification. The public
 
 - **Source code**: Licensed under the Apache License, Version 2.0
 - **Repository**: Full LayerX + Paxeer monorepo at [github.com/Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network)
-- **Public network**: A gateway API and a faucet, for interacting with LayerX activities that checkpoint to Paxeer (EVM chain ID `125`)
+- **Local node**: Build and run LayerX from source and submit activities that checkpoint to Paxeer (EVM chain ID `125`); the public gateway API is not available until the limited beta opens
 - **Documentation**: Protocol specifications, design documents, contributing guidelines, and qualification evidence
 - **Build system**: Complete build, test, and qualification infrastructure
 
@@ -48,7 +50,7 @@ LayerX and Paxeer Network are licensed under the Apache License, Version 2.0. Se
 
 ## How to participate
 
-- Use the public gateway and faucet: [[Developers]]
+- Build against a local node until the public gateway API opens: [[Developers]]
 - Inspect the source code and review the specifications and design documents
 - Run your own node from source
 - Build agent applications on top of LayerX

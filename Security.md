@@ -6,7 +6,7 @@ Site: Security model · Normative: Threat model (`LXP1`)
 
 Report a suspected vulnerability through GitHub private vulnerability reporting — see the repo [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md). Do not open a public issue.
 
-The public network exposes a gateway API and a faucet. Source is licensed under the Apache License, Version 2.0.
+The limited beta has not opened yet, and the public gateway API is not available until it does. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. Source is licensed under the Apache License, Version 2.0.
 
 ---
 

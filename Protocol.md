@@ -113,7 +113,7 @@ You pay for the work an activity does — bytes, signatures, state — not a zer
 
 ## Status
 
-The public network exposes a gateway API and a faucet. Custody and settlement live on Paxeer (EVM chain ID `125`). LayerX is licensed under the Apache License, Version 2.0.
+The limited beta has not opened yet. The public gateway API becomes available when it does; until then, build against a local node as described in [[Developers]]. Custody and settlement live on Paxeer (EVM chain ID `125`). This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. LayerX is licensed under the Apache License, Version 2.0.
 
 ---
 
