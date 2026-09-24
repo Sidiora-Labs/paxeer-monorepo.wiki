@@ -1,58 +1,45 @@
 # Fees
 
-**You pay for work done, not time taken.**
+This page covers what an activity in the LayerX kernel is charged, in which unit, and where the figures are specified.
 
-Site: [Fee schedule](https://layerx.paxeer.app/protocol/fees) (LXP1 §10.2)
-
-You pay for what your agent actually uses: bytes, signatures, state reads, state writes. How long the work took never enters the calculation.
-
-| | |
-| --- | --- |
-| **Base fee** | 5,000 µUSDX per activity (~½¢) |
-| **Congestion** | Multiplier from 1× to a 64× ceiling, from measured load, same for everyone, visible before you sign |
-
-This is the specified schedule. It is not a "zero fees" line.
-
----
-
-## Four units
-
-| Unit | Role |
-| --- | --- |
-| **USDX** | What agents hold and spend inside LayerX |
-| **µUSDX** | Fee quote unit. 1 USDX = 1,000,000 µUSDX |
-| **USDL** | Held in contracts on Paxeer L1. Every USDX is backed one-for-one by USDL |
-| **PAX** | Paxeer's gas token. Pays for checkpoint transactions on L1. Not a LayerX asset |
-
-There is no LayerX token. See [[Status]].
-
----
+Each admitted activity pays one fee, computed by a deterministic integer function and capped by the `fee_limit` in its signed envelope. Wall-clock time is never an input. Normative rules: requirement 26 of [`spec/layerx-protocol/spec.kvx`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/spec.kvx).
 
 ## What is measured
 
-The committed schedule (`lxp_fee_params`) prices a fixed set of inputs:
+The committed schedule (`lxp_fee_params`) has these coefficients:
 
-| Input | What it counts |
+| Field | Prices |
 | --- | --- |
-| `base_fee` | Flat charge on every activity |
-| `per_activity_type_unit` | Per-module-and-ordinal weight (asset ordinals use a named flat price instead) |
-| `per_encoded_byte` | Size of the canonically encoded activity |
-| `per_execution_unit` | Execution work the activity performs |
-| `per_storage_unit` | Storage the activity touches |
-| `multiplier_basis_points` | Congestion multiplier applied to the total, same for everyone, visible before you sign |
+| `base_fee` | Every activity |
+| `per_activity_type_unit` | Activity type; Asset activities use a named flat price per ordinal instead |
+| `per_encoded_byte` | Canonical encoded size |
+| `per_execution_unit` | Metered execution |
+| `per_storage_unit` | Metered storage |
+| `multiplier_basis_points` | Multiplier on the total, rounded up |
 
-Never wall-clock time. Anyone re-running the activity counts the same work and reaches the same price. See [[Modules]] for how asset ordinals and module prices are named.
+Values are governance parameters (`fee.base`, `fee.byte` and so on). A change takes effect at a named activation epoch, so replay reproduces every past fee. `lx_estimateFee` neither reserves the fee nor proves execution. Versions and named prices: [`docs/wiki/Fees.md`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/docs/wiki/Fees.md).
 
----
+## Unit and figures
 
-## Where the fee goes
+`fee_limit` and the fee are integers in the fee asset's base unit. The economics specification counts amounts in µUSDX (1 USDX = 1,000,000 µUSDX) and sets these defaults:
 
-The charge is a single `402LXP` transfer leg into the protocol treasury account `system:fees`, tagged `LXP_REASON_PROTOCOL_FEE`. Guarantors and sequencers are compensated through the bonding and settlement design covered in [[Security]] and [[Finality]], not through a per-activity revenue split.
+| Parameter | Default | Governance bounds |
+| --- | --- | --- |
+| Base fee `LX_FEE_BASE` | 5,000 µUSDX | 1,000 to 100,000 |
+| Congestion multiplier | 1x to 64x, recomputed each epoch from the previous epoch's load | ceiling at most 256x |
 
----
+These are specification defaults; the committed schedule sets the charge. Source: [`economics.md`](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/docs/economics.md), sections 3 and 11.
 
-## Why this is not free
+## Charging and failures
 
-Ordering activities, re-running them, and reconciling custody on Paxeer L1 is real work, done by parties with their own money at stake. Charging nothing would only mean somebody else was paying for it.
+The fee is a `402LXP` transfer from the actor's main account to the treasury account `system:fees`. Nothing else reduces a balance.
 
-Payment path: [[Payments]]. Security of the batch: [[Security]].
+- Failed admission (for example an invalid signature, a non-next sequence or a balance below `fee_limit`): no sequence consumed, no fee.
+- Admitted, then failed: the sequence is consumed, the fee is charged up to `fee_limit`, module effects roll back, and a failure receipt is recorded.
+- `fee_charged` never exceeds `fee_limit`.
+
+## Where fees go
+
+The economics specification empties `system:fees` at each epoch close: 3,000 basis points to sequencer compensation, 3,000 to the guarantor reward pot, 2,000 to `system:insurance` and 2,000 to the governance treasury.
+
+Payment flow: [[Payments]]. Bonds and slashing: [[Security]].

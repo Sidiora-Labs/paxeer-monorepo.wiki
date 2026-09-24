@@ -1,105 +1,57 @@
 # Security
 
-Bonded replay, then Paxeer custody. A batch is not "proven valid." A threshold of bonded guarantors re-runs it and puts money behind the claim.
+This page summarises the security model that the Paxeer X Network specification defines and how to report a vulnerability.
 
-Site: Security model · Normative: Threat model (`LXP1`)
+## Report a vulnerability
 
-Report a suspected vulnerability through GitHub private vulnerability reporting — see the repo [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md). Do not open a public issue.
+Do not open a public issue, discussion or pull request. Use GitHub private vulnerability reporting from the repository Security tab, and include:
 
-The limited beta has not opened yet, and the public gateway API is not available until it does. This is a mainnet beta on real value, so there is no faucet. Approved developers receive test allocations from the team. Source is licensed under the Apache License, Version 2.0.
+- the affected commit and component
+- prerequisites and an end-to-end reproduction
+- the violated invariant and plausible impact
+- whether exploitation needs sequencer, guarantor, governance or custody privileges
+- any proposed mitigation, test vector or proof obligation
 
----
+Do not probe public infrastructure, validators, custody deployments, user data or third-party systems. Do not move funds, publish exploit details or keep secrets found during research. The supported branch is `main`. There is no bounty. Full policy: [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md).
 
-## What the protocol protects
+The limited beta has not opened yet. The gateway API becomes available when it does. This is a mainnet beta on real value, so there is no faucet for general use; approved developers receive test allocations from the team.
 
-| Value | Custody on Paxeer; LayerX balances only move through `402LXP` |
-| --- | --- |
-| History | One append-only activity log; indexes are disposable |
-| Authority | Keys, session keys, grants, revocations — live state, not HTTP middleware |
-| Replay | Honest nodes on the same history compute the same state roots |
-| Exit | Emergency withdrawal against the last finalized checkpoint, without a live sequencer |
+## Model
 
-Full asset list and attack catalogue: threat model §§1–4.
+Agent activity is ordered and executed in the LayerX kernel. Periodic checkpoints go to the Paxeer X chain (EVM chain ID `125`), which holds custody, checkpoint registration, guarantor bonds, challenges, withdrawals, disputes and emergency exits. An ordinary kernel action does not require a chain transaction.
 
-There is no LayerX token. USDX is the unit agents hold inside LayerX. USDL is the asset held on Paxeer L1 behind it. PAX is Paxeer's gas token.
+A checkpoint is not proven valid. A threshold of bonded guarantors re-executes each batch and puts capital behind the result.
 
----
+## Bonded re-execution
 
-## Guarantors
+Before signing, a guarantor downloads the complete batch, verifies every signature, replays every transition, recomputes every root and stores the data-availability bundle. An attestation counts only if it asserts both replay and data possession. The initial set is `N = 7` guarantors with threshold `T = 5`. A guarantor can attest or withhold; it cannot change state.
 
-Independent operators download the complete batch, verify every signature, replay every transition, recompute the roots, and sign only on byte-identical results.
+This is an economic guarantee, not a validity proof. If a threshold colludes, or all run the same faulty binary, an invalid root can be finalised. Two conflicting attestations from one guarantor are a self-contained proof: the chain-domain contract checks them without replay and slashes the full bond.
 
-They can attest or withhold. They cannot rewrite state.
+## Challenge window
 
-A checkpoint accepted on Paxeer means: a bonded quorum claims to have replayed this batch and stored its data. That is an economic attestation, not a validity proof. If a threshold colludes — or they all run the same buggy binary — an invalid root can be finalized. The answer is bonds, slashing, a challenge window, and the right to exit — not a slogan that the math "proved" the batch.
+A checkpoint accepted on the chain domain is settled (level L4) only after the challenge window, `PARAM_CHALLENGE_WINDOW_MS` (one day), elapses with no accepted fraud claim. Within it, any party may submit a re-execution disagreement. An invalid-root claim is not mechanically verifiable in v1; governance adjudicates it under a timelock. Withdrawals and exits are payable only against a settled root. Levels L0 to L4: [[Finality]].
 
-Walk the ladder on [[Finality]] (L0 → L4).
+## Withdrawal limits
 
----
+Loss from a colluding quorum is bounded by rate, not by total custody. Each asset has a withdrawal rate limit `W`, enforced by the kernel at withdrawal request and again by the chain-domain contract per settled checkpoint. Bonds must satisfy `T * B >= SAFETY_MARGIN * W`, with `SAFETY_MARGIN >= 2`. Every withdrawal carries a nullifier, and the contract rejects a spent nullifier before doing any other work.
 
-## What stands behind a batch
+## Custody on the chain domain
 
-| Control | Role |
-| --- | --- |
-| Bonds | Slashable stake sized against value that can move in one challenge window |
-| Challenge window | Anyone may submit a re-execution disagreement before withdrawals finalize |
-| Withdrawal limits | Caps how fast value can leave if a quorum is wrong |
-| Data availability | Guarantors attest they hold the batch and must serve it |
-| Emergency exit | Last finalized checkpoint + membership proof + nullifier. No sequencer required |
+Custody lives on the Paxeer X chain: the custody precompile (`0x1013`), the checkpoint anchor precompile (`0x1014`) and the settlement contracts in `contracts/`. Bonds are held there because the slashing authority is the chain-domain contract. These contracts verify certificates, proofs against a state root, nullifiers and windows; they do not interpret kernel activity. A deposit credits the kernel only against finalised custody state. Custody-backed supply is reconciled against custody at every checkpoint with zero tolerance; a mismatch stops batch sealing and arms emergency exit.
 
-The sequencer is trusted for liveness and short-horizon order, not for validity. A lying sequencer produces a batch no guarantor attests. Equivocation is slashable on Paxeer.
+## Emergency exit
 
----
+Exit opens when checkpoints stall, a forced-inclusion request goes unanswered, an equivocation is proven, or governance declares an emergency. The agent proves its balance against the last finalised checkpoint and withdraws from custody without the sequencer. Activity after that checkpoint is discarded.
 
 ## Who is trusted for what
 
 | Actor | Trusted for | Not trusted for |
 | --- | --- | --- |
-| Agent | Its own keys and counterparties | Encoding, sequences, asserted balances |
-| Sequencer | Order, batches, timestamps in bounds | Validity, minting, forging receipts |
-| Guarantor | Independent full replay and DA | Individual honesty or liveness |
-| Service (402) | Its own price and delivery claim | Debiting anyone without a live grant |
-| MCP / A2A client | The tools its bound scope lists | Inventing authority, writing balances, skipping the daemon |
-| Mirror operator | Publishing a retrievable archive | Custody, settlement, minting |
-| Migration adapter | Verifying an external source claim | Constructing LayerX payload bytes or substituting a batch signer |
-| Paxeer contracts | Custody, checkpoints, slashing, exits | LayerX business logic |
+| Agent | Its own keys, counterparties and payloads | Encoding, sequences, asserted balances |
+| Sequencer | Order, batches, timestamps within bounds | Validity, fair inclusion, minting, forging receipts |
+| Guarantor | Full replay and data availability | Individual honesty, independence, liveness |
+| Service (HTTP 402) | Its own price and delivery | Debiting anyone without a live grant |
+| Chain-domain contracts | Custody, checkpoints, bonds, slashing, exits | Kernel business logic |
 
----
-
-## MCP and A2A
-
-Model transports are convenient. They are not a new authority.
-
-The agent MCP server (`agent/crates/layerx-mcp`) binds one tenant and one scope at startup. Tools outside that scope are absent, not present-and-refusing. Every call goes through `layerx-agentd`, so capability, budget, rate limits, and audit apply as they do for any other client. Untrusted tool text cannot change the bound principal.
-
-Interop MCP and A2A are ingress labels on the gateway and on x402 (`interop/`). They carry the same validated objects as HTTP. Adapters translate; `402LXP` still writes the balance. There is no standalone A2A crate and no MCP-only settlement path.
-
-Read-only deployments omit write tools. Success is a verified receipt, not a sentence a model can reread as "paid."
-
----
-
-## Mirrors
-
-Ethereum and Solana mirrors (`interop/crates/layerx-mirror`) publish batch commitments and retrievable data. They are archives.
-
-A receipt can be verified from a mirror with LayerX infrastructure unavailable. A lagging mirror says it is lagging. Tampered archive bytes fail verification.
-
-Mirrors are not vaults, portals, or settlement domains. Withdrawal and emergency exit remain Paxeer exclusively.
-
----
-
-## Paxeer, now in this repository
-
-The Paxeer Network node lives at the repository root of [Sidiora-Labs/Paxeer-X-Network](https://github.com/Sidiora-Labs/Paxeer-X-Network) (`go.mod`, `chain.mk`, `daemon/`, `node/`, `modules/`, `consensus/`, `sdk/`, `rpc/`). LayerX settlement contracts (custody, checkpoints, bonds, claims, exits) remain in `contracts/`.
-
-Checking the L1 into the monorepo makes review easier. It does not move custody onto LayerX, and it does not give Paxeer a second write path into `402LXP`. Settlement is still Paxeer (EVM chain ID `125`).
-
----
-
-## Report a vulnerability
-
-Use the repository Security tab (private advisory). Include commit, component, reproduction, violated invariant, and whether sequencer / guarantor / governance / custody privilege is required.
-
-No public issue, no probing infrastructure you do not own. Policy: [SECURITY.md](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/SECURITY.md).
-
-Fee treasury and schedule: [[Fees]].
+Normative sources: [threat model](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/docs/threat-model.md), [guarantors](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/docs/guarantors.md), [checkpointing](https://github.com/Sidiora-Labs/Paxeer-X-Network/blob/main/spec/layerx-protocol/docs/checkpointing.md). Fees and the treasury: [[Fees]].
